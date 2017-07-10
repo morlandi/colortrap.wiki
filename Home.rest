@@ -20,11 +20,18 @@ References:
 Arduino (appunti)
 =================
 
-HTTP Post from arduino client:
+Example of connecting to an access point has been shown in chapter Quick Start. In case connection is lost, ESP8266 will automatically reconnect to the last used access point, once it is again available.
 
-- `Examples of POST request with ESP8266WiFi.h <https://github.com/esp8266/Arduino/issues/1390>`_
+`<http://arduino-esp8266.readthedocs.io/en/latest/esp8266wifi/readme.html>`_
+
+Following the example inQuick Start, we would like to go one step further and made ESP connect to next available access point if current connection is lost. This functionality is provided with ‘ESP8266WiFiMulti’ class and demonstrated in sketch below.
+
+`<http://arduino-esp8266.readthedocs.io/en/latest/esp8266wifi/station-examples.html>`_
 
 
+Examples of POST request with ESP8266WiFi.h:
+
+`<https://github.com/esp8266/Arduino/issues/1390>`_
 
 
 ESP8266 (2017-05-30)
