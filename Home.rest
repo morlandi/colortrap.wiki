@@ -1,0 +1,469 @@
+ColorTrap project
+=================
+
+POST a new sample via Telnet
+----------------------------
+
+::
+
+    $ telnet 127.0.0.1 8000
+    POST /samples/ HTTP/1.0
+    Content-Type: application/x-www-form-urlencoded
+    Content-Length: 11
+
+    value=122.3
+
+References:
+
+- `How are parameters sent in an HTTP POST request? <https://stackoverflow.com/questions/14551194/how-are-parameters-sent-in-an-http-post-request#14551219>`_
+
+Arduino (appunti)
+=================
+
+ESP8266 (2017-05-30)
+--------------------
+
+Per programmare ESP8266 (nel nostro caso, VER 12) si puo' utilizzare:
+
+1) protocollo AT, oppure
+2) protocollo LUA
+
+nel secondo caso bisogna flashare NodeMCU: serve per poter utilizzare ESP8266 per i fatti suoi.
+
+
+Modifichiamo la velocita' della seriale di 8266
+-----------------------------------------------
+
+Allo scopo utilizziamo comandi AT mediante lo scketch "esp"
+
+- AT+UART_CUR: imposta configurazione provvisoria
+
+- AT+UART_DEF: salva configurazione in modo permanente
+
+
+AT+UART_CUR=9600,8,1,0,0
+
+
+AT+CWMODE=1
+
+- 1: station mode
+- 2: access point
+- 3: entrambi (???)
+
+
+
+References
+----------
+
+- `FLASH NODEMCU FIRMWARE TO THE ESP8266 ON A MAC – GUIDE <http://www.creamdesign.it/flash-nodemcu-firmware-to-the-esp8266-on-a-mac/>`_
+- `How to Flash NodeMCU on Mac OS X Yosemite <https://hackaday.io/page/1223-how-to-flash-nodemcu-on-mac-os-x-yosemite>`_
+
+
+Programmazione velocita' seriale
+
+
+Sketches
+--------
+
+*esp.ino*
+
+.. code:: C
+
+    #include <SoftwareSerial.h>
+     
+    SoftwareSerial esp8266(8,9); // make RX Arduino line is pin 2, make TX Arduino line is pin 3.
+                                 // This means that you need to connect the TX line from the esp to the Arduino's pin 2
+                                 // and the RX line from the esp to the Arduino's pin 3
+    void setup()
+    {
+      Serial.begin(9600);
+      esp8266.begin(115200); // your esp's baud rate might be different
+    }
+     
+    void loop()
+    {
+      if(esp8266.available()) // check if the esp is sending a message 
+      {
+        while(esp8266.available())
+        {
+          // The esp has data so display its output to the serial window 
+          char c = esp8266.read(); // read the next character.
+          Serial.write(c);
+        }  
+      }
+      
+     
+      
+      if(Serial.available())
+      {
+        // the following delay is required because otherwise the arduino will read the first letter of the command but not the rest
+        // In other words without the delay if you use AT+RST, for example, the Arduino will read the letter A send it, then read the rest and send it
+        // but we want to send everything at the same time.
+        delay(1000); 
+        
+        String command="";
+        
+        while(Serial.available()) // read the command character by character
+        {
+            // read one character
+          command+=(char)Serial.read();
+        }
+        esp8266.println(command); // send the read character to the esp8266
+      }
+    }
+
+
+*ESP8266_Basic_Webserver.ino*
+
+.. code:: C
+
+
+    // Basic Arduino & ESP8266 webserver
+    //
+    // uses AltSoftSerial download from https://www.pjrc.com/teensy/td_libs_AltSoftSerial.html
+    // this can be replaced with the normal software serial
+    // 
+
+     
+     
+    //#include <AltSoftSerial.h>
+    #include <SoftwareSerial.h>
+    // Arduino pin 8 for RX
+    // Arduino Pin 9 for TX
+     
+    //AltSoftSerial espSerial;
+    SoftwareSerial espSerial(8,9); 
+     
+    const bool printReply = true;
+    const char line[] = "-----\n\r";
+    int loopCount=0;
+     
+    char html[50];
+    char command[20];
+    char reply[500]; // you wouldn't normally do this
+     
+    char ipAddress [20];
+    char name[30];
+    int lenHtml = 0;
+    char temp[5];
+     
+
+
+    void setup()
+    {
+          Serial.begin(9600);
+          Serial.println("Start\r\n\r\n");
+           
+     
+          espSerial.begin(9600); // your ESP8266 module's baud rate might be different
+          //espSerial.begin(115200); // your ESP8266 module's baud rate might be different
+     
+     
+          // reset the ESP8266
+          Serial.println("reset the module"); 
+           
+          espSerial.print("AT+RST\r\n");
+          getReply( 4000 );
+       //   getReply( 2000 );
+          
+                     
+          // configure as a station
+          Serial.println("Change to station mode"); 
+            
+          espSerial.print("AT+CWMODE=1\r\n");
+          getReply( 2500 );
+          //getReply( 1000 ); 
+     
+          // connect to the network. Uses DHCP. ip will be assigned by the router.
+          Serial.println("Connect to a network ");
+           
+         // Enter the SSID and password for your own network
+          //espSerial.print("AT+CWJAP=\"Vodafone-10488446\",\"B0mB3r7172\"\r\n");
+          //espSerial.print("AT+CWJAP=\"fablabguest\",\"l453rcutt3r\"\r\n");
+          //espSerial.print("AT+CWJAP=\"AndroidAP\",\"aakv4521\"\r\n");
+          espSerial.print("AT+CWJAP=\"WIND-WiFi-5732\",\"iyng1n1b$\"\r\n");
+          getReply( 6000 );
+         
+     
+          // get ip address
+          Serial.println("Get the ip address assigned by the router"); 
+           
+          espSerial.print("AT+CIFSR\r\n");
+          getReply( 2000 );
+          getReply( 1500 );
+     
+           Serial.print("REPLY:");
+           Serial.println(reply);
+           
+          // parse ip address.
+          int len = strlen( reply ); 
+          bool done=false;
+          bool error = false;
+          int pos = 0;
+          while (!done)
+          {
+               if ( reply[pos] == 10) { done = true;} 
+               pos++;
+               if (pos > len) { done = true;  error = true;}
+          }
+     
+          if (!error)
+          {
+                int buffpos = 0;
+                done = false;
+                while (!done)
+                {
+                   if ( reply[pos] == 13 ) { done = true; }
+                   else { ipAddress[buffpos] = reply[pos];    buffpos++; pos++;   }
+                }
+                ipAddress[buffpos] = 0;
+          }
+          else { strcpy(ipAddress,"ERROR"); }
+     
+     
+     
+          // configure for multiple connections
+          Serial.println("Set for multiple connections"); 
+           
+          espSerial.print("AT+CIPMUX=1\r\n");
+          //getReply( 2500 );
+           getReply( 1000 );
+     
+     
+          // start server on port 8
+          Serial.println("Start the server"); 
+           
+          espSerial.print("AT+CIPSERVER=1,80\r\n");
+          //getReply( 2500 );
+           getReply( 1000 );
+     
+          Serial.println("");
+     
+     
+          Serial.println("Waiting for page request");
+          Serial.print("Connect to "); Serial.println(ipAddress);
+          Serial.println("");
+             
+    }
+     
+     
+    void loop()
+    {
+          if(espSerial.available()) // check if the ESO8266 is sending data
+          {
+              // this is the +IPD reply - it is quite long. 
+              // normally you would not need to copy the whole message in to a variable you can copy up to "HOST" only
+              // or you can just search the data character by character as you read the serial port.
+              
+             // getReply( 2000 );      
+              getReply( 1000 );
+     
+     
+              bool foundIPD = false;
+              Serial.println(reply);
+               
+              for (int i=0; i<strlen(reply); i++)
+              {
+                   if (  (reply[i]=='I') && (reply[i+1]=='P') && (reply[i+2]=='D')   ) { foundIPD = true;    }
+              }
+     
+     
+              if ( foundIPD  )  
+              {
+     
+                  loopCount++;
+                  // Serial.print( "Have a request.  Loop = ");  Serial.println(loopCount); Serial.println(""); 
+     
+     
+                  // check to see if we have a name - look for name=
+                  bool haveName = false;
+                  int nameStartPos = 0;
+                  for (int i=0; i<strlen(reply); i++)
+                  {
+                       if (!haveName) // just get the first occurrence of name
+                       {
+                             if (  (reply[i]=='n') && (reply[i+1]=='a') && (reply[i+2]=='m') && (reply[i+3]=='e')  && (reply[i+4]=='=') ) 
+                             { 
+                                 haveName = true;
+                                 nameStartPos = i+5;
+                             }
+                       }     
+                  }
+     
+                  // get the name - copy everything from nameStartPos to the first space character
+                  if (haveName)
+                  {
+                        int tempPos = 0;
+                        bool finishedCopying = false;
+                        for (int i=nameStartPos; i<strlen(reply); i++)
+                        {
+                             if ( (reply[i]==' ') && !finishedCopying )  { finishedCopying = true;   } 
+                             if ( !finishedCopying )                     { name[tempPos] = reply[i];   tempPos++; }
+                        }              
+                        name[tempPos] = 0;
+                  }
+     
+                  if (haveName) { Serial.print( "name = ");  Serial.println(name); Serial.println(""); }
+                  else          { Serial.println( "no name entered");   Serial.println("");           }
+                      
+     
+     
+                  // start sending the HTML
+     
+     
+                  strcpy(html,"<html><head></head><body>");
+                  strcpy(command,"AT+CIPSEND=0,25\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 );          
+                  espSerial.print(html);
+                  getReply( 2000 );                      
+     
+                  strcpy(html,"<h1>ESP8266 Webserver</h1>");
+                  strcpy(command,"AT+CIPSEND=0,26\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 );         
+                  espSerial.print(html);
+                  getReply( 2000 );          
+     
+                  strcpy(html,"<p>Served by Arduino and ESP8266</p>");
+                  strcpy(command,"AT+CIPSEND=0,36\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 );          
+                  espSerial.print(html);
+                  getReply( 2000 );           
+    //** 
+                  strcpy(html,"<p>Request number ");
+                  itoa( loopCount, temp, 10);
+                  strcat(html,temp);
+                  strcat(html,"</p>");
+    //**
+    /*              char res[6];
+                  String result;
+                  int val = analogRead(0);
+                  float t = (val/1024.0)*5000;
+                  float tem = t/10;
+                  Serial.println(tem);
+
+                  dtostrf(tem,2,0,res);            
+                  strcpy(html,"<p>Temperatura = </p>");              
+                  strcpy(html, res);
+                  
+                  // need the length of html
+                  int lenHtml = strlen( html );
+     
+                  strcpy(command,"AT+CIPSEND=0,");
+                  itoa( lenHtml, temp, 10);
+                  strcat(command, temp);
+                  strcat(command, "\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 );          
+                  espSerial.print(html);
+                  getReply( 2000 );                       
+     */
+     
+     
+                if (haveName)
+                 {
+                      // write name
+                      strcpy(html,"<p>Your name is "); strcat(html, name ); strcat(html,"</p>");
+     
+                      // need the length of html for the cipsend command
+                      lenHtml = strlen( html );
+                      strcpy(command,"AT+CIPSEND=0,"); itoa( lenHtml, temp, 10); strcat(command, temp); strcat(command, "\r\n");
+                      espSerial.print(command);
+                      getReply( 2000 );          
+                      espSerial.print(html);
+                      getReply( 2000 );                           
+                 }
+     
+     //***
+                  strcpy(html,"<form action=\""); strcat(html, ipAddress); strcat(html, "\" method=\"GET\">"); strcat(command, "\r\n");
+     
+                  lenHtml = strlen( html );
+                  itoa( lenHtml, temp, 10);
+                  strcpy(command,"AT+CIPSEND=0,"); 
+                  itoa( lenHtml, temp, 10); 
+                  strcat(command, temp);  
+                  strcat(command, "\r\n");
+     
+                  espSerial.print(command);
+                  getReply( 2000 );          
+                  espSerial.print(html);
+                  getReply( 2000 );          
+     
+                  strcpy(html,"Name:<br><input type=\"text\" name=\"name\">");
+                  strcpy(command,"AT+CIPSEND=0,40\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 );         
+                  espSerial.print(html);
+                  getReply( 2000 );         
+     
+                  strcpy(html,"<input type=\"submit\" value=\"Submit\"></form>");
+                  strcpy(command,"AT+CIPSEND=0,43\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 );       
+                  espSerial.print(html);
+                  getReply( 2000 );       
+     //****
+                  strcpy(html,"</body></html>");
+                  strcpy(command,"AT+CIPSEND=0,14\r\n");
+                  espSerial.print(command);
+                  getReply( 2000 ); 
+                  espSerial.print(html);
+                  getReply( 2000 ); 
+     
+                  // close the connection
+                  espSerial.print( "AT+CIPCLOSE=0\r\n" );
+                  getReply( 1500 );            
+     
+     
+                  Serial.println("last getReply 1 ");
+                  getReply( 1500 );  
+                   
+     
+                  Serial.println("last getReply 2 ");
+                  getReply( 1500 ); 
+                   
+     
+     
+     
+              } // if(espSerial.find("+IPD"))
+          } //if(espSerial.available())
+     
+
+          delay (100);
+     
+          // drop to here and wait for next request.
+     
+    }
+     
+     
+    void getReply(int wait)
+    {
+        int tempPos = 0;
+        long int time = millis();
+        while( (time + wait) > millis())
+        {
+            while(espSerial.available())
+            {
+                char c = espSerial.read(); 
+                if (tempPos < 500) { reply[tempPos] = c; tempPos++;   }
+            }
+            reply[tempPos] = 0;
+        } 
+     
+        if (printReply) { Serial.println( reply );  Serial.println(line);     }
+    }
+
+
+Arduino Esp8266 Post Data to Website
+------------------------------------
+
+`Arduino Esp8266 Post Data to Website <http://www.instructables.com/id/Arduino-Esp8266-Post-Data-to-Website/>`_
+
+
+
+
+
+
+
