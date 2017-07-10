@@ -20,6 +20,13 @@ References:
 Arduino (appunti)
 =================
 
+HTTP Post from arduino client:
+
+- `Examples of POST request with ESP8266WiFi.h <https://github.com/esp8266/Arduino/issues/1390>`_
+
+
+
+
 ESP8266 (2017-05-30)
 --------------------
 
