@@ -20,6 +20,11 @@ References:
 Arduino (appunti)
 =================
 
+Using ESP8266 Shield ESP-12E (elecshop.ml) by WangTongze with an Arduino Uno:
+
+`<https://claus.bloggt.es/2017/01/14/using-esp8266-shield-esp-12e-elecshop-ml-by-wangtongze-with-an-arduino-uno/>`_
+
+
 Example of connecting to an access point has been shown in chapter Quick Start. In case connection is lost, ESP8266 will automatically reconnect to the last used access point, once it is again available.
 
 `<http://arduino-esp8266.readthedocs.io/en/latest/esp8266wifi/readme.html>`_
